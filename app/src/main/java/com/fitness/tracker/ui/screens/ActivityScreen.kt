@@ -17,16 +17,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Alarm
-import androidx.compose.material.icons.rounded.DirectionsWalk
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,21 +44,32 @@ import com.fitness.tracker.ui.theme.FitnessTrackerTheme
 import com.fitness.tracker.ui.theme.GrayText
 import com.fitness.tracker.ui.theme.PrimaryBlue
 import com.fitness.tracker.ui.theme.PrimaryBlueLight
+import com.fitness.tracker.ui.theme.ScreenBackground
+import kotlinx.coroutines.delay
 
 /**
  * Activity tab content: a live "time" summary card plus a daily activity line chart.
  */
 @Composable
 fun ActivityScreen(modifier: Modifier = Modifier) {
+    // Live stopwatch that ticks up every second while this tab is visible.
+    var elapsed by remember { mutableIntStateOf(5072) } // seed at 01:24:32
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(1000)
+            elapsed += 1
+        }
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(com.fitness.tracker.ui.theme.ScreenBackground)
+            .background(ScreenBackground)
             .verticalScroll(rememberScrollState())
             .padding(bottom = 24.dp)
     ) {
         ActivityHeader()
-        TimeCard()
+        TimeCard(elapsedSeconds = elapsed)
         Spacer(Modifier.height(16.dp))
         MyActivityCard()
     }
@@ -85,7 +95,10 @@ private fun ActivityHeader() {
 }
 
 @Composable
-private fun TimeCard() {
+private fun TimeCard(elapsedSeconds: Int) {
+    val hours = (elapsedSeconds / 3600).toString().padStart(2, '0')
+    val minutes = ((elapsedSeconds % 3600) / 60).toString().padStart(2, '0')
+    val seconds = (elapsedSeconds % 60).toString().padStart(2, '0')
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -114,11 +127,7 @@ private fun TimeCard() {
                     fontWeight = FontWeight.SemiBold,
                     color = Color.White
                 )
-                Icon(
-                    imageVector = Icons.Rounded.MoreHoriz,
-                    contentDescription = null,
-                    tint = Color.White
-                )
+                Text(text = "⋮", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
             }
 
             Spacer(Modifier.height(16.dp))
@@ -128,19 +137,19 @@ private fun TimeCard() {
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
-                TimeUnit(value = "01", label = "Hour")
+                TimeUnit(value = hours, label = "Hour")
                 TimeColon()
-                TimeUnit(value = "24", label = "Minute")
+                TimeUnit(value = minutes, label = "Minute")
                 TimeColon()
-                TimeUnit(value = "32", label = "Second")
+                TimeUnit(value = seconds, label = "Second")
             }
 
             Spacer(Modifier.height(20.dp))
 
             // Stat pills
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StatPill(icon = Icons.Rounded.DirectionsWalk, value = "654", label = "steps")
-                StatPill(icon = Icons.Rounded.Alarm, value = "2,5", label = "Hours")
+                StatPill(emoji = "👟", value = "654", label = "steps")
+                StatPill(emoji = "⏰", value = "2,5", label = "Hours")
             }
         }
     }
@@ -176,7 +185,7 @@ private fun TimeColon() {
 
 @Composable
 private fun StatPill(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    emoji: String,
     value: String,
     label: String
 ) {
@@ -194,12 +203,7 @@ private fun StatPill(
                 .background(Color.White),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = PrimaryBlue,
-                modifier = Modifier.size(20.dp)
-            )
+            Text(text = emoji, fontSize = 16.sp)
         }
         Spacer(Modifier.width(8.dp))
         Column {
@@ -238,12 +242,7 @@ private fun MyActivityCard() {
                         color = GrayText,
                         fontWeight = FontWeight.SemiBold
                     )
-                    Icon(
-                        imageVector = Icons.Rounded.KeyboardArrowDown,
-                        contentDescription = null,
-                        tint = GrayText,
-                        modifier = Modifier.size(16.dp)
-                    )
+                    Text(text = "▾", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = GrayText)
                 }
             }
 

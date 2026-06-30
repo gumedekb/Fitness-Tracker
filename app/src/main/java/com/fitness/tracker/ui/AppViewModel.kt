@@ -38,7 +38,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // --- Mutations -----------------------------------------------------------
 
-    fun setUserName(name: String) {
+    fun updateUserName(name: String) {
         userName = name.trim().ifBlank { "Gcina" }
         prefs.edit().putString(KEY_NAME, userName).apply()
     }

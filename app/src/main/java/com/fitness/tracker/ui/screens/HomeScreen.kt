@@ -21,15 +21,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccessibilityNew
-import androidx.compose.material.icons.rounded.DirectionsRun
-import androidx.compose.material.icons.rounded.FitnessCenter
-import androidx.compose.material.icons.rounded.SelfImprovement
-import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -37,7 +30,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -55,17 +47,13 @@ import com.fitness.tracker.ui.theme.PrimaryBlue
 import com.fitness.tracker.ui.theme.ScreenBackground
 
 // Visual style for a workout category circle
-private data class CategoryStyle(
-    val icon: ImageVector,
-    val tint: Color,
-    val container: Color
-)
+private data class CategoryStyle(val emoji: String, val container: Color)
 
 private val categoryStyles: Map<String, CategoryStyle> = mapOf(
-    "Gym" to CategoryStyle(Icons.Rounded.FitnessCenter, Color(0xFF8B5E3C), Color(0xFFF1E2D2)),
-    "Yoga" to CategoryStyle(Icons.Rounded.SelfImprovement, Color(0xFFE08A3C), Color(0xFFFBE7D2)),
-    "Cardio" to CategoryStyle(Icons.Rounded.DirectionsRun, Color(0xFF5C8A3C), Color(0xFFE2EFD2)),
-    "Stretch" to CategoryStyle(Icons.Rounded.AccessibilityNew, Color(0xFFC85C9E), Color(0xFFF7DCEC))
+    "Gym" to CategoryStyle("🏋️", Color(0xFFF1E2D2)),
+    "Yoga" to CategoryStyle("🧘", Color(0xFFFBE7D2)),
+    "Cardio" to CategoryStyle("🏃", Color(0xFFE2EFD2)),
+    "Stretch" to CategoryStyle("🤸", Color(0xFFF7DCEC))
 )
 
 /**
@@ -169,12 +157,7 @@ private fun WorkoutCircle(name: String, selected: Boolean, onClick: () -> Unit) 
                 ),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = style.icon,
-                contentDescription = name,
-                tint = style.tint,
-                modifier = Modifier.size(34.dp)
-            )
+            Text(text = style.emoji, fontSize = 32.sp)
         }
         Text(
             text = name,
@@ -233,12 +216,7 @@ private fun DifficultyLevelCard(level: LevelDef, selected: Boolean, onClick: () 
                     .background(Brush.linearGradient(listOf(PrimaryBlue, Color(0xFF8FA3FF)))),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.FitnessCenter,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(22.dp)
-                )
+                Text(text = "🏋️", fontSize = 20.sp)
             }
 
             Column {
@@ -250,12 +228,7 @@ private fun DifficultyLevelCard(level: LevelDef, selected: Boolean, onClick: () 
                 )
                 Spacer(Modifier.height(6.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Rounded.Timer,
-                        contentDescription = null,
-                        tint = GrayText,
-                        modifier = Modifier.size(15.dp)
-                    )
+                    Text(text = "⏱", fontSize = 13.sp)
                     Spacer(Modifier.width(4.dp))
                     Text(text = level.duration, fontSize = 13.sp, color = GrayText)
                 }

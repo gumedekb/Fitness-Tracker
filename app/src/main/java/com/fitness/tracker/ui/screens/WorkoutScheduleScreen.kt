@@ -17,11 +17,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.FitnessCenter
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -33,6 +28,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.fitness.tracker.model.Catalog
+import com.fitness.tracker.model.ExerciseDef
+import com.fitness.tracker.ui.AppViewModel
 import com.fitness.tracker.ui.components.ProfileAvatar
 import com.fitness.tracker.ui.theme.DarkText
 import com.fitness.tracker.ui.theme.FitnessTrackerTheme
@@ -44,21 +43,21 @@ import com.fitness.tracker.ui.theme.ScreenBackground
 
 private data class DayChip(val label: String, val date: Int)
 
-private data class Exercise(
-    val name: String,
-    val day: String,
-    val duration: String,
-    val sets: Int
+private val weekDays = listOf(
+    DayChip("SUN", 30), DayChip("MON", 1), DayChip("TUE", 2), DayChip("WED", 3),
+    DayChip("THU", 4), DayChip("FRI", 5), DayChip("SAT", 6)
 )
 
 /**
- * Workouts tab content: weekday selector, the featured "Today's Workout" banner and a
- * list of exercises. Tapping the banner or any exercise starts the workout player.
+ * Workouts tab: weekday selector, featured "Today's Workout" banner and the exercise
+ * list. Tapping the banner or an exercise launches the player via [onStartExercise];
+ * the heart toggles a (persisted) favorite.
  */
 @Composable
 fun WorkoutScheduleScreen(
-    onStartWorkout: () -> Unit = {},
-    modifier: Modifier = Modifier
+    onStartExercise: (String) -> Unit = {},
+    modifier: Modifier = Modifier,
+    vm: AppViewModel = viewModel()
 ) {
     Column(
         modifier = modifier
@@ -68,11 +67,19 @@ fun WorkoutScheduleScreen(
             .padding(bottom = 24.dp)
     ) {
         ScheduleHeader()
-        WeekStrip(selectedIndex = 3)
+        WeekStrip(selectedDate = vm.selectedDay, onSelect = vm::selectDay)
         Spacer(Modifier.height(20.dp))
-        TodaysWorkoutBanner(onStartWorkout)
+        TodaysWorkoutBanner(
+            exerciseCount = Catalog.exercises.size,
+            onClick = { Catalog.exercises.firstOrNull()?.let { onStartExercise(it.id) } }
+        )
         Spacer(Modifier.height(24.dp))
-        ExerciseList(onStartWorkout)
+        ExerciseList(
+            onStart = onStartExercise,
+            isDone = vm::isExerciseDone,
+            isFavorite = vm::isFavorite,
+            onToggleFavorite = vm::toggleFavorite
+        )
     }
 }
 
@@ -96,20 +103,19 @@ private fun ScheduleHeader() {
 }
 
 @Composable
-private fun WeekStrip(selectedIndex: Int) {
-    val days = listOf(
-        DayChip("SUN", 30), DayChip("MON", 1), DayChip("TUE", 2), DayChip("WED", 3),
-        DayChip("THU", 4), DayChip("FRI", 5), DayChip("SAT", 6)
-    )
+private fun WeekStrip(selectedDate: Int, onSelect: (Int) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        days.forEachIndexed { index, day ->
-            val selected = index == selectedIndex
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        weekDays.forEach { day ->
+            val selected = day.date == selectedDate
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.clickable { onSelect(day.date) }
+            ) {
                 Text(
                     text = day.label,
                     fontSize = 11.sp,
@@ -137,30 +143,25 @@ private fun WeekStrip(selectedIndex: Int) {
 }
 
 @Composable
-private fun TodaysWorkoutBanner(onClick: () -> Unit) {
+private fun TodaysWorkoutBanner(exerciseCount: Int, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 24.dp)
             .height(150.dp)
             .clip(RoundedCornerShape(20.dp))
-            .background(
-                Brush.linearGradient(listOf(PrimaryBlueDark, PrimaryBlueLight))
-            )
+            .background(Brush.linearGradient(listOf(PrimaryBlueDark, PrimaryBlueLight)))
             .clickable(onClick = onClick)
     ) {
-        // Subtle decorative icon
-        Icon(
-            imageVector = Icons.Rounded.FitnessCenter,
-            contentDescription = null,
-            tint = Color.White.copy(alpha = 0.15f),
+        Text(
+            text = "🏋️",
+            fontSize = 90.sp,
+            color = Color.White.copy(alpha = 0.18f),
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .padding(end = 16.dp)
-                .size(120.dp)
         )
 
-        // Exercises badge
         Box(
             modifier = Modifier
                 .align(Alignment.TopEnd)
@@ -169,17 +170,21 @@ private fun TodaysWorkoutBanner(onClick: () -> Unit) {
                 .background(Color.White.copy(alpha = 0.25f))
                 .padding(horizontal = 10.dp, vertical = 4.dp)
         ) {
-            Text(text = "30 Exercises", fontSize = 11.sp, color = Color.White, fontWeight = FontWeight.SemiBold)
+            Text(
+                text = "$exerciseCount Exercises",
+                fontSize = 11.sp,
+                color = Color.White,
+                fontWeight = FontWeight.SemiBold
+            )
         }
 
-        Column(modifier = Modifier.align(Alignment.BottomStart).padding(20.dp)) {
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(20.dp)
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Rounded.CalendarMonth,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(15.dp)
-                )
+                Text(text = "📅", fontSize = 13.sp)
                 Spacer(Modifier.width(6.dp))
                 Text(text = "WED", fontSize = 12.sp, color = Color.White, fontWeight = FontWeight.SemiBold)
             }
@@ -196,13 +201,12 @@ private fun TodaysWorkoutBanner(onClick: () -> Unit) {
 }
 
 @Composable
-private fun ExerciseList(onStartWorkout: () -> Unit) {
-    val exercises = listOf(
-        Exercise("Push Ups", "Day 26", "30 Mins", 15),
-        Exercise("Pull Ups", "Day 26", "40 Mins", 10),
-        Exercise("Squats", "Day 26", "40 Mins", 5)
-    )
-
+private fun ExerciseList(
+    onStart: (String) -> Unit,
+    isDone: (String) -> Boolean,
+    isFavorite: (String) -> Boolean,
+    onToggleFavorite: (String) -> Unit
+) {
     Column(modifier = Modifier.padding(horizontal = 24.dp)) {
         Text(
             text = "Exercises",
@@ -211,22 +215,34 @@ private fun ExerciseList(onStartWorkout: () -> Unit) {
             color = DarkText
         )
         Spacer(Modifier.height(16.dp))
-        exercises.forEach { exercise ->
-            ExerciseRow(exercise, onStartWorkout)
+        Catalog.exercises.forEach { exercise ->
+            ExerciseRow(
+                exercise = exercise,
+                done = isDone(exercise.id),
+                favorite = isFavorite(exercise.id),
+                onClick = { onStart(exercise.id) },
+                onToggleFavorite = { onToggleFavorite(exercise.id) }
+            )
             Spacer(Modifier.height(16.dp))
         }
     }
 }
 
 @Composable
-private fun ExerciseRow(exercise: Exercise, onClick: () -> Unit) {
+private fun ExerciseRow(
+    exercise: ExerciseDef,
+    done: Boolean,
+    favorite: Boolean,
+    onClick: () -> Unit,
+    onToggleFavorite: () -> Unit
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Thumbnail
+        // Thumbnail with a "done" overlay
         Box(
             modifier = Modifier
                 .size(64.dp)
@@ -234,12 +250,18 @@ private fun ExerciseRow(exercise: Exercise, onClick: () -> Unit) {
                 .background(Brush.linearGradient(listOf(Color(0xFFB9C4D6), Color(0xFF8C99AE)))),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = Icons.Rounded.FitnessCenter,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(28.dp)
-            )
+            if (done) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(PrimaryBlue.copy(alpha = 0.85f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(text = "✓", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                }
+            } else {
+                Text(text = "🏋️", fontSize = 26.sp)
+            }
         }
 
         Spacer(Modifier.width(14.dp))
@@ -269,15 +291,15 @@ private fun ExerciseRow(exercise: Exercise, onClick: () -> Unit) {
             Row {
                 Text(text = exercise.day, fontSize = 12.sp, color = GrayText)
                 Spacer(Modifier.width(12.dp))
-                Text(text = exercise.duration, fontSize = 12.sp, color = GrayText)
+                Text(text = "${exercise.durationMins} Mins", fontSize = 12.sp, color = GrayText)
             }
         }
 
-        Icon(
-            imageVector = Icons.Rounded.FavoriteBorder,
-            contentDescription = "Favorite",
-            tint = GrayText,
-            modifier = Modifier.size(22.dp)
+        Text(
+            text = if (favorite) "♥" else "♡",
+            fontSize = 22.sp,
+            color = if (favorite) PrimaryBlue else GrayText,
+            modifier = Modifier.clickable(onClick = onToggleFavorite)
         )
     }
 }

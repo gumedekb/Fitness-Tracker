@@ -17,11 +17,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -50,7 +47,10 @@ import com.fitness.tracker.ui.theme.ScreenBackground
  * inside a single tasks card.
  */
 @Composable
-fun ProgressScreen(modifier: Modifier = Modifier) {
+fun ProgressScreen(
+    modifier: Modifier = Modifier,
+    vm: AppViewModel = viewModel()
+) {
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -59,7 +59,10 @@ fun ProgressScreen(modifier: Modifier = Modifier) {
             .padding(bottom = 24.dp)
     ) {
         ProgressHeader()
-        TasksCard()
+        TasksCard(
+            exercisePercent = vm.exerciseProgress,
+            dietPercent = vm.dietProgress
+        )
     }
 }
 
@@ -83,7 +86,7 @@ private fun ProgressHeader() {
 }
 
 @Composable
-private fun TasksCard() {
+private fun TasksCard(exercisePercent: Float, dietPercent: Float) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -113,12 +116,8 @@ private fun TasksCard() {
                         color = PrimaryBlue,
                         fontWeight = FontWeight.SemiBold
                     )
-                    Icon(
-                        imageVector = Icons.Rounded.KeyboardArrowDown,
-                        contentDescription = null,
-                        tint = PrimaryBlue,
-                        modifier = Modifier.size(18.dp)
-                    )
+                    Spacer(Modifier.width(2.dp))
+                    Text(text = "▾", fontSize = 13.sp, color = PrimaryBlue, fontWeight = FontWeight.Bold)
                 }
             }
 
@@ -126,16 +125,16 @@ private fun TasksCard() {
 
             // Legend
             Column {
-                LegendRow(color = PrimaryBlue, label = "Tasks Completed")
+                LegendRow(color = PrimaryBlue, label = "Completed")
                 Spacer(Modifier.height(8.dp))
-                LegendRow(color = ProgressTrack, label = "Tasks Remaining")
+                LegendRow(color = ProgressTrack, label = "Remaining")
             }
 
             Spacer(Modifier.height(28.dp))
 
-            ProgressRing(percentage = 50f)
+            ProgressRing(percentage = exercisePercent, caption = "Exercises")
             Spacer(Modifier.height(24.dp))
-            ProgressRing(percentage = 70f)
+            ProgressRing(percentage = dietPercent, caption = "Meals")
         }
     }
 }
@@ -155,7 +154,7 @@ private fun LegendRow(color: Color, label: String) {
 }
 
 @Composable
-private fun ProgressRing(percentage: Float) {
+private fun ProgressRing(percentage: Float, caption: String) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -197,12 +196,20 @@ private fun ProgressRing(percentage: Float) {
                 )
             }
 
-            Text(
-                text = "${percentage.toInt()}%",
-                fontSize = 44.sp,
-                fontWeight = FontWeight.Bold,
-                color = PrimaryBlueLight
-            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = "${percentage.toInt()}%",
+                    fontSize = 44.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = PrimaryBlueLight
+                )
+                Text(
+                    text = caption,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = GrayText
+                )
+            }
         }
     }
 }

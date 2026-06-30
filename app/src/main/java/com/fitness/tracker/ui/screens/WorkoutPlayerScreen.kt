@@ -13,18 +13,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Timer
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.Canvas
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,10 +33,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.fitness.tracker.model.Catalog
+import com.fitness.tracker.ui.AppViewModel
 import com.fitness.tracker.ui.theme.DarkText
 import com.fitness.tracker.ui.theme.FitnessTrackerTheme
 import com.fitness.tracker.ui.theme.GrayText
@@ -50,24 +50,34 @@ import com.fitness.tracker.ui.theme.ScreenBackground
 import kotlinx.coroutines.delay
 
 /**
- * Full-screen workout player with a working countdown timer that can be paused and resumed.
+ * Full-screen workout player with a working countdown timer for the chosen exercise.
+ * Finishing the timer (or tapping "Mark as complete") records the exercise as done.
  */
 @Composable
 fun WorkoutPlayerScreen(
-    totalSeconds: Int = 1472, // 00:24:32
+    exerciseId: String,
     onClose: () -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    vm: AppViewModel = viewModel()
 ) {
-    var remaining by remember { mutableIntStateOf(totalSeconds) }
-    var isRunning by remember { mutableStateOf(true) }
+    val exercise = remember(exerciseId) { Catalog.exerciseById(exerciseId) }
+    val totalSeconds = (exercise?.durationMins ?: 24) * 60
 
-    // Tick down once per second while running and time remains.
-    LaunchedEffect(isRunning) {
+    var remaining by remember(exerciseId) { mutableIntStateOf(totalSeconds) }
+    var isRunning by remember(exerciseId) { mutableStateOf(true) }
+
+    fun complete() {
+        vm.setExerciseDone(exerciseId, true)
+        onClose()
+    }
+
+    // Tick down once per second while running.
+    LaunchedEffect(isRunning, exerciseId) {
         while (isRunning && remaining > 0) {
             delay(1000)
             remaining -= 1
         }
-        if (remaining == 0) isRunning = false
+        if (remaining == 0) complete()
     }
 
     Column(
@@ -87,9 +97,23 @@ fun WorkoutPlayerScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            CircleIconButton(icon = Icons.Rounded.Close, onClick = onClose)
-            CircleIconButton(icon = Icons.Rounded.Timer, onClick = {})
+            CircleIconButton(glyph = "✕", onClick = onClose)
+            CircleIconButton(
+                glyph = "↻",
+                onClick = {
+                    remaining = totalSeconds
+                    isRunning = true
+                }
+            )
         }
+
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = exercise?.name ?: "Workout",
+            fontSize = 22.sp,
+            fontWeight = FontWeight.Bold,
+            color = DarkText
+        )
 
         Spacer(Modifier.weight(1f))
 
@@ -103,7 +127,7 @@ fun WorkoutPlayerScreen(
                 .background(Color(0xFFE6E9F2))
         )
 
-        Spacer(Modifier.height(48.dp))
+        Spacer(Modifier.height(40.dp))
 
         // Play / pause control
         Box(
@@ -117,12 +141,30 @@ fun WorkoutPlayerScreen(
                 ) { isRunning = !isRunning },
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = if (isRunning) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                contentDescription = if (isRunning) "Pause" else "Play",
-                tint = Color.White,
-                modifier = Modifier.size(44.dp)
-            )
+            if (isRunning) {
+                // Pause glyph drawn as two bars (no core "Pause" icon exists)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    repeat(2) {
+                        Box(
+                            modifier = Modifier
+                                .size(width = 10.dp, height = 34.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                                .background(Color.White)
+                        )
+                    }
+                }
+            } else {
+                // Play triangle drawn so it stays crisp white
+                Canvas(modifier = Modifier.size(40.dp)) {
+                    val path = Path().apply {
+                        moveTo(size.width * 0.22f, size.height * 0.15f)
+                        lineTo(size.width * 0.22f, size.height * 0.85f)
+                        lineTo(size.width * 0.86f, size.height * 0.5f)
+                        close()
+                    }
+                    drawPath(path, Color.White)
+                }
+            }
         }
 
         Spacer(Modifier.weight(1f))
@@ -150,7 +192,11 @@ fun WorkoutPlayerScreen(
             CountdownUnit(value = seconds, label = "Second")
         }
 
-        Spacer(Modifier.height(48.dp))
+        TextButton(onClick = { complete() }) {
+            Text(text = "Mark as complete", color = PrimaryBlue, fontWeight = FontWeight.SemiBold)
+        }
+
+        Spacer(Modifier.height(24.dp))
     }
 }
 
@@ -183,7 +229,7 @@ private fun CountdownColon() {
 
 @Composable
 private fun CircleIconButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    glyph: String,
     onClick: () -> Unit
 ) {
     Box(
@@ -198,12 +244,7 @@ private fun CircleIconButton(
             ),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = DarkText,
-            modifier = Modifier.size(22.dp)
-        )
+        Text(text = glyph, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = DarkText)
     }
 }
 
@@ -211,6 +252,6 @@ private fun CircleIconButton(
 @Composable
 fun WorkoutPlayerScreenPreview() {
     FitnessTrackerTheme {
-        WorkoutPlayerScreen()
+        WorkoutPlayerScreen(exerciseId = "pushups")
     }
 }

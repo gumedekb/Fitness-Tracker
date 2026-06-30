@@ -1,6 +1,8 @@
 package com.fitness.tracker.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,7 +12,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -21,9 +26,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.fitness.tracker.model.Catalog
+import com.fitness.tracker.model.MealDef
+import com.fitness.tracker.ui.AppViewModel
 import com.fitness.tracker.ui.components.ProfileAvatar
 import com.fitness.tracker.ui.theme.DarkText
 import com.fitness.tracker.ui.theme.FitnessTrackerTheme
@@ -32,25 +42,16 @@ import com.fitness.tracker.ui.theme.PrimaryBlue
 import com.fitness.tracker.ui.theme.PrimaryBlueLight
 import com.fitness.tracker.ui.theme.ScreenBackground
 
-private data class Meal(
-    val title: String,
-    val headerColor: Color,
-    val items: List<String>
-)
-
 /**
- * Diet tab content: a two-column board of meal-planning cards.
+ * Diet tab: a two-column board of meal cards. Each food item can be checked off as
+ * eaten; the state is persisted and feeds the "Meals" ring on the Progress tab.
  */
 @Composable
-fun DietScreen(modifier: Modifier = Modifier) {
-    val meals = listOf(
-        Meal("Breakfast", PrimaryBlueLight, listOf("Greek yogurt + berries", "Oatmeal with banana", "Black coffee")),
-        Meal("Meal #1", PrimaryBlue, listOf("Handful of almonds", "Green apple")),
-        Meal("Lunch", PrimaryBlueLight, listOf("Grilled chicken breast", "Quinoa salad", "Steamed broccoli")),
-        Meal("Meal #2", PrimaryBlue, listOf("Protein shake", "Rice cakes")),
-        Meal("Dinner", PrimaryBlueLight, listOf("Salmon fillet", "Sweet potato", "Asparagus")),
-        Meal("Meal #3", PrimaryBlue, listOf("Cottage cheese", "Mixed nuts"))
-    )
+fun DietScreen(
+    modifier: Modifier = Modifier,
+    vm: AppViewModel = viewModel()
+) {
+    val headerColors = listOf(PrimaryBlueLight, PrimaryBlue)
 
     Column(
         modifier = modifier
@@ -59,7 +60,6 @@ fun DietScreen(modifier: Modifier = Modifier) {
             .verticalScroll(rememberScrollState())
             .padding(bottom = 24.dp)
     ) {
-        // Header with profile avatar
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -89,17 +89,22 @@ fun DietScreen(modifier: Modifier = Modifier) {
 
         Spacer(Modifier.height(28.dp))
 
-        // Two-column grid built from chunked rows
         Column(
             modifier = Modifier.padding(horizontal = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            meals.chunked(2).forEach { rowMeals ->
+            Catalog.meals.chunked(2).forEachIndexed { rowIndex, rowMeals ->
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    rowMeals.forEach { meal ->
-                        MealCard(meal = meal, modifier = Modifier.weight(1f))
+                    rowMeals.forEachIndexed { colIndex, meal ->
+                        val index = rowIndex * 2 + colIndex
+                        MealCard(
+                            meal = meal,
+                            headerColor = headerColors[index % headerColors.size],
+                            isEaten = vm::isMealEaten,
+                            onToggle = vm::toggleMeal,
+                            modifier = Modifier.weight(1f)
+                        )
                     }
-                    // Keep the grid aligned if a row has a single card
                     if (rowMeals.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
@@ -108,18 +113,23 @@ fun DietScreen(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun MealCard(meal: Meal, modifier: Modifier = Modifier) {
+private fun MealCard(
+    meal: MealDef,
+    headerColor: Color,
+    isEaten: (String) -> Boolean,
+    onToggle: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
     Column(
         modifier = modifier
-            .height(170.dp)
+            .height(180.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(Color(0xFFF1F2F6))
     ) {
-        // Colored header
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(meal.headerColor)
+                .background(headerColor)
                 .padding(vertical = 8.dp),
             contentAlignment = Alignment.Center
         ) {
@@ -133,9 +143,41 @@ private fun MealCard(meal: Meal, modifier: Modifier = Modifier) {
 
         Column(modifier = Modifier.padding(12.dp)) {
             meal.items.forEach { item ->
-                Row(modifier = Modifier.padding(vertical = 3.dp)) {
-                    Text(text = "•  ", fontSize = 12.sp, color = PrimaryBlue, fontWeight = FontWeight.Bold)
-                    Text(text = item, fontSize = 12.sp, color = DarkText, lineHeight = 16.sp)
+                val key = Catalog.mealItemKey(meal.title, item)
+                val eaten = isEaten(key)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onToggle(key) }
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (eaten) {
+                        Box(
+                            modifier = Modifier
+                                .size(16.dp)
+                                .clip(CircleShape)
+                                .background(PrimaryBlue),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(text = "✓", fontSize = 10.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .size(16.dp)
+                                .clip(CircleShape)
+                                .border(1.5.dp, GrayText, CircleShape)
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = item,
+                        fontSize = 12.sp,
+                        color = if (eaten) GrayText else DarkText,
+                        textDecoration = if (eaten) TextDecoration.LineThrough else null,
+                        lineHeight = 16.sp
+                    )
                 }
             }
         }
